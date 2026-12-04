@@ -15,11 +15,11 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # 2. Устанавливаем Node.js
+      # 2. Устанавливаем Node.js (обновили до 22, чтобы убрать warning)
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: backend/package-lock.json
 
@@ -28,23 +28,17 @@ jobs:
         working-directory: ./backend
         run: npm ci
 
-      # 4. Запускаем Oracle в Docker через docker-compose
+      # 4. Запускаем Oracle в Docker (ИСПРАВЛЕНО: docker compose вместо docker-compose)
       - name: Start Oracle Database
-        run: docker-compose up -d
+        run: docker compose up -d
 
-      # 5. Ждем, пока БД действительно будет готова принимать соединения
-      # Используем встроенный bash /dev/tcp вместо nc, чтобы не устанавливать netcat
+      # 5. Ждем, пока БД действительно будет готова
       - name: Wait for Oracle to be ready
         run: |
           echo "Waiting for Oracle to start..."
-          # Проверяем доступность порта 1521 через встроенные средства bash
           timeout 120s bash -c 'until (echo > /dev/tcp/localhost/1521) >/dev/null 2>&1; do echo "Waiting for port..."; sleep 5; done'
-
-          # Даем еще время на инициализацию SQL-скриптов
           sleep 20
-
-          # Дополнительная проверка: убеждаемся, что контейнер healthy
-          docker-compose ps
+          docker compose ps
           echo "Oracle is ready!"
 
       # 6. Запускаем тесты Jest
@@ -52,7 +46,7 @@ jobs:
         working-directory: ./backend
         run: npm test
 
-      # 7. Очищаем ресурсы после тестов (хорошая практика)
+      # 7. Очищаем ресурсы после тестов (ИСПРАВЛЕНО: docker compose вместо docker-compose)
       - name: Tear down
         if: always()
-        run: docker-compose down -v
+        run: docker compose down -v
