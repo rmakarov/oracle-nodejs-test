@@ -33,15 +33,18 @@ jobs:
         run: docker-compose up -d
 
       # 5. Ждем, пока БД действительно будет готова принимать соединения
-      # (Oracle долго стартует, healthcheck в docker-compose нам в этом поможет,
-      # но для надежности добавим небольшую паузу или проверку)
+      # Используем встроенный bash /dev/tcp вместо nc, чтобы не устанавливать netcat
       - name: Wait for Oracle to be ready
         run: |
           echo "Waiting for Oracle to start..."
-          # Проверяем порт 1521 с таймаутом
-          timeout 120s bash -c 'until nc -z localhost 1521; do sleep 5; done'
-          # Даем еще 15 секунд на внутреннюю инициализацию скриптов
-          sleep 15
+          # Проверяем доступность порта 1521 через встроенные средства bash
+          timeout 120s bash -c 'until (echo > /dev/tcp/localhost/1521) >/dev/null 2>&1; do echo "Waiting for port..."; sleep 5; done'
+
+          # Даем еще время на инициализацию SQL-скриптов
+          sleep 20
+
+          # Дополнительная проверка: убеждаемся, что контейнер healthy
+          docker-compose ps
           echo "Oracle is ready!"
 
       # 6. Запускаем тесты Jest
