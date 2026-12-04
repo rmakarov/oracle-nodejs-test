@@ -1,0 +1,21 @@
+version: "3.8"
+
+services:
+  oracle-db:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: oracle-node-test-db
+    ports:
+      - "1521:1521"
+    environment:
+      ORACLE_PASSWORD: oracle
+      # Магия gvenzl/oracle-xe: эти переменные сами создадут юзера и БД (XEPDB1)
+      APP_USER: testuser
+      APP_USER_PASSWORD: testpass
+    volumes:
+      # Магия №2: мы пробрасываем нашу локальную папку db-scripts в спец. папку контейнера
+      - ./db-scripts:/container-entrypoint-startdb.d/
+    healthcheck:
+      test: ["CMD", "sqlplus", "-L", "testuser/testpass@XEPDB1", "@/container-entrypoint-startdb.d/01-init.sql"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
