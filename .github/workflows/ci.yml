@@ -1,0 +1,55 @@
+name: Oracle + Node.js CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Скачиваем код репозитория
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2. Устанавливаем Node.js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: backend/package-lock.json
+
+      # 3. Устанавливаем зависимости Node.js
+      - name: Install dependencies
+        working-directory: ./backend
+        run: npm ci
+
+      # 4. Запускаем Oracle в Docker через docker-compose
+      - name: Start Oracle Database
+        run: docker-compose up -d
+
+      # 5. Ждем, пока БД действительно будет готова принимать соединения
+      # (Oracle долго стартует, healthcheck в docker-compose нам в этом поможет,
+      # но для надежности добавим небольшую паузу или проверку)
+      - name: Wait for Oracle to be ready
+        run: |
+          echo "Waiting for Oracle to start..."
+          # Проверяем порт 1521 с таймаутом
+          timeout 120s bash -c 'until nc -z localhost 1521; do sleep 5; done'
+          # Даем еще 15 секунд на внутреннюю инициализацию скриптов
+          sleep 15
+          echo "Oracle is ready!"
+
+      # 6. Запускаем тесты Jest
+      - name: Run Jest tests
+        working-directory: ./backend
+        run: npm test
+
+      # 7. Очищаем ресурсы после тестов (хорошая практика)
+      - name: Tear down
+        if: always()
+        run: docker-compose down -v
