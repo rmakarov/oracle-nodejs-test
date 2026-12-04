@@ -6,9 +6,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const dbConfig = {
-	user: "testuser",
-	password: "testpass",
-	connectString: "localhost:1521/XEPDB1",
+	user: process.env.DB_USER || "testuser",
+	password: process.env.DB_PASSWORD || "testpass",
+	connectString: process.env.DB_CONNECT_STRING || "localhost:1521/XEPDB1",
 };
 
 app.get("/employees", async (req, res) => {
@@ -16,7 +16,19 @@ app.get("/employees", async (req, res) => {
 	try {
 		connection = await oracledb.getConnection(dbConfig);
 
-		const result = await connection.execute("SELECT id, name, role FROM employees", [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
+		const result = await connection.execute(
+			`SELECT 
+    e.id, 
+    e.name, 
+    e.role, 
+    d.name AS department_name,
+    d.location AS department_location
+    FROM employees e
+    LEFT JOIN departments d ON e.department_id = d.id
+    ORDER BY e.id`,
+			[],
+			{ outFormat: oracledb.OUT_FORMAT_OBJECT },
+		);
 
 		res.json(result.rows);
 	} catch (err) {

@@ -1,4 +1,5 @@
 services:
+  # Сервис 1: База данных Oracle
   oracle-db:
     image: gvenzl/oracle-xe:21-slim
     container_name: oracle-node-test-db
@@ -15,3 +16,19 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # Сервис 2: Node.js бэкенд
+  backend:
+    build: ./backend
+    container_name: oracle-node-test-backend
+    ports:
+      - "3000:3000"
+    environment:
+      # Передаем настройки подключения к БД через переменные окружения
+      DB_USER: testuser
+      DB_PASSWORD: testpass
+      DB_CONNECT_STRING: oracle-db:1521/XEPDB1
+    depends_on:
+      oracle-db:
+        condition: service_healthy
+    restart: on-failure
