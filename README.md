@@ -34,7 +34,7 @@
 
 ## 📁 Структура проекта
 
-````text
+```text
 oracle-nodejs-test/
 ├── .github/
 │   └── workflows/
@@ -54,22 +54,24 @@ oracle-nodejs-test/
 │   └── 01-init.sql                 # SQL-скрипт инициализации Oracle
 ├── docker-compose.yml              # Оркестрация контейнеров (Oracle + MySQL)
 └── README.md
+```
 
 ## 🚀 Быстрый старт
+
 1. Клонировать репозиторий
-git clone https://github.com/rmakarov/oracle-nodejs-test.git
-cd oracle-nodejs-test
+   git clone https://github.com/rmakarov/oracle-nodejs-test.git
+   cd oracle-nodejs-test
 
 2. Запустить весь стек (Oracle + MySQL + Backend)
-docker compose up -d --build
+   docker compose up -d --build
 
-(Ожидание: Oracle может загружаться 30-60 секунд. Дождитесь статуса healthy в выводе docker compose ps)
-3. Проверить работу API
+(Ожидание: Oracle может загружаться 30-60 секунд. Дождитесь статуса healthy в выводе docker compose ps) 3. Проверить работу API
 Откройте в браузере: http://localhost:3000/employees
 
-
 ### 4. 🔄 Запуск миграции данных (Oracle ➔ MySQL)
+
 Перейдите в папку backend, установите зависимости и запустите оркестратор миграции:
+
 ```bash
 cd backend
 npm install
@@ -82,50 +84,65 @@ node migration/migrate.js schema
 
 # Или только перенос данных (для инкрементального обновления)
 node migration/migrate.js data
+```
 
-5. Остановить и удалить все данные (чистый лист)
+### 5. Остановить и удалить все данные (чистый лист)
+
 docker compose down -v
 
-Подключение через DBeaver:
-Параметр	Oracle (Источник)	MySQL (Приемник)
-**Host**	`localhost`	`localhost`
-**Port**	`1521`	`3306`
-**DB/SID**	`XEPDB1`	`target_db`
-**Username**	`testuser`	`testuser`
-**Password**	`testpass`	`testpass`
+### Подключение через DBeaver
+
+| Параметр     | Oracle (Источник) | MySQL (Приемник) |
+| :----------- | :---------------- | :--------------- |
+| **Host**     | `localhost`       | `localhost`      |
+| **Port**     | `1521`            | `3306`           |
+| **DB/SID**   | `XEPDB1`          | `target_db`      |
+| **Username** | `testuser`        | `testuser`       |
+| **Password** | `testpass`        | `testpass`       |
 
 💡 Для MySQL в настройках драйвера DBeaver может потребоваться включить allowPublicKeyRetrieval=true в Advanced settings, если возникнет ошибка аутентификации caching_sha2_password.
 
 💻 Локальная разработка (без Docker для Node.js)
 Если хотите запускать Node.js напрямую на хосте (для отладки):
+
 # 1. Запустите только базы данных
+
 docker compose up -d oracle-db mysql-db
 
 # 2. Дождитесь готовности БД
+
 docker compose logs -f oracle-db # Ищите строку "DATABASE IS READY TO USE!"
 
 # 3. Установите зависимости и запустите сервер
+
 cd backend
 npm install
 npm start
 
 # 4. В другом терминале запустите тесты или миграцию
+
 npm test
+
 # или
+
 node migration/migrate.js full
 
 🔧 Полезные команды Docker
 
 # Посмотреть статус контейнеров (должны быть healthy)
+
 docker compose ps
 
 # Зайти внутрь Oracle (sqlplus)
+
 docker exec -it oracle-node-test-db sqlplus testuser/testpass@XEPDB1
 
 # Зайти внутрь MySQL (mysql cli)
+
 docker exec -it mysql-test-db mysql -utestuser -ptestpass target_db
 
 # Очистить систему от неиспользуемых образов (освобождает место)
+
 docker system prune -a
 
 ⚠️ Решение частых проблем
@@ -146,4 +163,3 @@ PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED (MySQL)
 Настроить multi-stage сборку Docker для уменьшения размера образа Node.js
 📄 Лицензия
 MIT
-````
