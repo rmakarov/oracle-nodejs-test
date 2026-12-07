@@ -105,47 +105,48 @@ docker compose down -v
 💻 Локальная разработка (без Docker для Node.js)
 Если хотите запускать Node.js напрямую на хосте (для отладки):
 
-# 1. Запустите только базы данных
+#### 1. Запустите только базы данных
 
 docker compose up -d oracle-db mysql-db
 
-# 2. Дождитесь готовности БД
+#### 2. Дождитесь готовности БД
 
 docker compose logs -f oracle-db # Ищите строку "DATABASE IS READY TO USE!"
 
-# 3. Установите зависимости и запустите сервер
+#### 3. Установите зависимости и запустите сервер
 
 cd backend
 npm install
 npm start
 
-# 4. В другом терминале запустите тесты или миграцию
+#### 4. В другом терминале запустите тесты или миграцию
 
 npm test
 
-# или
+#### или
 
 node migration/migrate.js full
 
-🔧 Полезные команды Docker
+### 🔧 Полезные команды Docker
 
-# Посмотреть статус контейнеров (должны быть healthy)
+#### Посмотреть статус контейнеров (должны быть healthy)
 
 docker compose ps
 
-# Зайти внутрь Oracle (sqlplus)
+#### Зайти внутрь Oracle (sqlplus)
 
 docker exec -it oracle-node-test-db sqlplus testuser/testpass@XEPDB1
 
-# Зайти внутрь MySQL (mysql cli)
+#### Зайти внутрь MySQL (mysql cli)
 
 docker exec -it mysql-test-db mysql -utestuser -ptestpass target_db
 
-# Очистить систему от неиспользуемых образов (освобождает место)
+#### Очистить систему от неиспользуемых образов (освобождает место)
 
 docker system prune -a
 
-⚠️ Решение частых проблем
+### ⚠️ Решение частых проблем
+
 ORA-00942: table or view does not exist (Oracle)
 Причина: Таблица создана не в той схеме или контейнер не успел выполнить init-скрипты.
 Решение: docker compose down -v и docker compose up -d --build
@@ -155,11 +156,15 @@ ECONNREFUSED при подключении Node.js к БД
 PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED (MySQL)
 Причина: MySQL 8 использует caching_sha2_password по умолчанию.
 Решение: В коде миграции (mysqlConfig) уже добавлен параметр allowPublicKeyRetrieval: true. Если подключаетесь из DBeaver, добавьте этот параметр в Advanced settings драйвера.
-📚 Что дальше? (План развития)
+
+### 📚 Что дальше? (План развития)
+
 Добавить инкрементальную синхронизацию (CDC) по полю updated_at с сохранением состояния в таблицу sync_log
 Интегрировать шаг node migration/migrate.js schema в GitHub Actions для автоматического обновления staging-окружения
 Добавить эндпоинты CRUD (POST, PUT, DELETE) для управления отделами и сотрудниками
 Подключить Vue.js фронтенд для визуализации данных
 Настроить multi-stage сборку Docker для уменьшения размера образа Node.js
-📄 Лицензия
+
+### 📄 Лицензия
+
 MIT
