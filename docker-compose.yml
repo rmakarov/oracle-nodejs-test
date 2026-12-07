@@ -17,7 +17,26 @@ services:
       timeout: 5s
       retries: 10
 
-  # Сервис 2: Node.js бэкенд
+  # Сервис 2: База данных MySQL (цель миграции)
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql-test-db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: target_db
+      MYSQL_USER: testuser
+      MYSQL_PASSWORD: testpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Сервис 3: Node.js бэкенд
   backend:
     build: ./backend
     container_name: oracle-node-test-backend
@@ -32,3 +51,7 @@ services:
       oracle-db:
         condition: service_healthy
     restart: on-failure
+
+# Глобальное определение volumes (в самом конце файла!)
+volumes:
+  mysql_data:

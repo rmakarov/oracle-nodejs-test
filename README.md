@@ -1,241 +1,149 @@
-# 🐳 Oracle + Node.js + Docker + CI/CD
+# 🐳 Oracle ➔ MySQL Migration + Node.js + Docker + CI/CD
 
-Учебный fullstack-проект, демонстрирующий современный подход к разработке:
+Учебный fullstack-проект, демонстрирующий современный подход к разработке и **безопасной миграции баз данных** большого объема.
 
-- **Oracle Database** в Docker-контейнере с автоматической инициализацией
+- **Oracle Database** (источник) в Docker-контейнере с автоматической инициализацией
+- **MySQL 8.0** (приемник) для демонстрации гетерогенной миграции
 - **Node.js + Express** бэкенд с REST API
+- **Production-ready миграционный движок**: потоковое чтение (Streaming), пакетная запись (Batch Upsert), разделение на схему и данные
 - **Jest** тесты с интеграцией с реальной БД
-- **GitHub Actions** CI/CD пайплайн, который автоматически поднимает БД и прогоняет тесты
+- **GitHub Actions** CI/CD пайплайн
 
 ## 🎯 Возможности
 
-- ✅ Поднятие всего стека одной командой `docker compose up`
-- ✅ Автоматическая инициализация БД из SQL-скриптов при первом старте
-- ✅ Реляционная БД с внешними ключами (Foreign Keys)
+- ✅ Поднятие всего стека (Oracle + MySQL + Backend) одной командой `docker compose up`
+- ✅ Автоматическая инициализация Oracle из SQL-скриптов при первом старте
+- ✅ **Миграция данных без переполнения памяти**: чтение из Oracle курсорами (ResultSet), запись в MySQL батчами (ON DUPLICATE KEY UPDATE)
+- ✅ Гибкий запуск миграции: полная (`full`), только схема (`schema`), только данные (`data`)
 - ✅ Автоматические тесты на Jest + Supertest
 - ✅ CI/CD пайплайн в GitHub Actions
 
 ## 🛠️ Стек технологий
 
-| Технология              | Назначение                     |
-| ----------------------- | ------------------------------ |
-| Oracle XE 21c           | Реляционная база данных        |
-| Docker + Docker Compose | Контейнеризация                |
-| Node.js 22 + Express    | REST API                       |
-| oracledb (Thin mode)    | Драйвер БД (без Oracle Client) |
-| Jest + Supertest        | Тестирование                   |
-| GitHub Actions          | CI/CD                          |
-| DBeaver                 | Визуальный клиент БД           |
+| Технология              | Назначение                                 |
+| ----------------------- | ------------------------------------------ |
+| Oracle XE 21c           | Исходная реляционная база данных           |
+| MySQL 8.0               | Целевая реляционная база данных            |
+| Docker + Docker Compose | Контейнеризация и оркестрация              |
+| Node.js 22 + Express    | REST API и скрипты миграции                |
+| `oracledb` (Thin mode)  | Драйвер БД Oracle (без Oracle Client)      |
+| `mysql2`                | Драйвер БД MySQL с поддержкой Promise      |
+| Jest + Supertest        | Интеграционное тестирование                |
+| GitHub Actions          | CI/CD                                      |
+| DBeaver                 | Визуальный клиент для управления обеими БД |
 
 ## 📁 Структура проекта
 
-```
+````text
 oracle-nodejs-test/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml              # GitHub Actions пайплайн
+│       └── ci.yml                  # GitHub Actions пайплайн
 ├── backend/
+│   ├── migration/                  # 🚀 Движок миграции БД
+│   │   ├── schema/                 # Скрипты создания структуры (DDL)
+│   │   ├── data/                   # Скрипты переноса данных по таблицам
+│   │   ├── utils/                  # Утилиты: stream-reader, batch-writer, logger
+│   │   └── migrate.js              # Главный оркестратор (запуск по режимам)
 │   ├── test/
-│   │   └── api.test.js         # Интеграционные тесты
-│   ├── server.js               # Express-приложение
-│   ├── Dockerfile              # Образ для Node.js
+│   │   └── api.test.js             # Интеграционные тесты
+│   ├── server.js                   # Express-приложение (работает с Oracle)
+│   ├── Dockerfile                  # Образ для Node.js
 │   └── package.json
 ├── db-scripts/
-│   └── 01-init.sql             # SQL-скрипт инициализации БД
-├── docker-compose.yml          # Оркестрация контейнеров
+│   └── 01-init.sql                 # SQL-скрипт инициализации Oracle
+├── docker-compose.yml              # Оркестрация контейнеров (Oracle + MySQL)
 └── README.md
-```
 
 ## 🚀 Быстрый старт
-
-### 1. Клонировать репозиторий
-
-```bash
+1. Клонировать репозиторий
 git clone https://github.com/rmakarov/oracle-nodejs-test.git
 cd oracle-nodejs-test
-```
 
-### 2. Запустить весь стек (БД + Backend)
-
-```bash
+2. Запустить весь стек (Oracle + MySQL + Backend)
 docker compose up -d --build
-```
 
-### 3. Проверить работу API
+(Ожидание: Oracle может загружаться 30-60 секунд. Дождитесь статуса healthy в выводе docker compose ps)
+3. Проверить работу API
+Откройте в браузере: http://localhost:3000/employees
 
-Открой в браузере: http://localhost:3000/employees
 
-Ожидаемый ответ:
-
-```json
-[
-  {
-    "ID": 1,
-    "NAME": "Иван",
-    "ROLE": "Backend Developer",
-    "DEPARTMENT_NAME": "Backend Development",
-    "DEPARTMENT_LOCATION": "Москва"
-  },
-  ...
-]
-```
-
-### 4. Посмотреть логи
-
+### 4. 🔄 Запуск миграции данных (Oracle ➔ MySQL)
+Перейдите в папку backend, установите зависимости и запустите оркестратор миграции:
 ```bash
-docker compose logs -f
-```
-
-### 5. Остановить проект
-
-```bash
-docker compose down
-```
-
-### 6. Остановить и удалить все данные (чистый лист)
-
-```bash
-docker compose down -v
-```
-
-## 🗄️ Архитектура базы данных
-
-### ER-диаграмма
-
-```
-┌─────────────────┐       ┌──────────────────────────┐
-│  DEPARTMENTS    │       │       EMPLOYEES          │
-├─────────────────┤       ├──────────────────────────┤
-│ id (PK)         │◄──────┤ department_id (FK)       │
-│ name            │       │ id (PK)                  │
-│ location        │       │ name                     │
-└─────────────────┘       │ role                     │
-                          └──────────────────────────┘
-```
-
-Связь: **один-ко-многим** (One-to-Many)
-
-- Один отдел может иметь много сотрудников
-- Каждый сотрудник работает ровно в одном отделе
-
-### Подключение через DBeaver
-
-| Параметр    | Значение    |
-| ----------- | ----------- |
-| Тип БД      | Oracle      |
-| Host        | `localhost` |
-| Port        | `1521`      |
-| Service/SID | `XEPDB1`    |
-| Username    | `testuser`  |
-| Password    | `testpass`  |
-
-## 💻 Локальная разработка (без Docker)
-
-Если хочешь запускать Node.js напрямую (для отладки):
-
-```bash
-# 1. Запусти только БД
-docker compose up -d oracle-db
-
-# 2. Дождись строки "DATABASE IS READY TO USE!" в логах
-docker compose logs -f oracle-db
-
-# 3. Установи зависимости Node.js
 cd backend
 npm install
 
-# 4. Запусти сервер
+# Полная миграция: создание схемы + перенос данных
+node migration/migrate.js full
+
+# Или только создание схемы (идемпотентно, создаст БД, если её нет)
+node migration/migrate.js schema
+
+# Или только перенос данных (для инкрементального обновления)
+node migration/migrate.js data
+
+5. Остановить и удалить все данные (чистый лист)
+docker compose down -v
+
+Подключение через DBeaver:
+Параметр	Oracle (Источник)	MySQL (Приемник)
+**Host**	`localhost`	`localhost`
+**Port**	`1521`	`3306`
+**DB/SID**	`XEPDB1`	`target_db`
+**Username**	`testuser`	`testuser`
+**Password**	`testpass`	`testpass`
+
+💡 Для MySQL в настройках драйвера DBeaver может потребоваться включить allowPublicKeyRetrieval=true в Advanced settings, если возникнет ошибка аутентификации caching_sha2_password.
+
+💻 Локальная разработка (без Docker для Node.js)
+Если хотите запускать Node.js напрямую на хосте (для отладки):
+# 1. Запустите только базы данных
+docker compose up -d oracle-db mysql-db
+
+# 2. Дождитесь готовности БД
+docker compose logs -f oracle-db # Ищите строку "DATABASE IS READY TO USE!"
+
+# 3. Установите зависимости и запустите сервер
+cd backend
+npm install
 npm start
 
-# 5. В другом терминале запусти тесты
+# 4. В другом терминале запустите тесты или миграцию
 npm test
-```
+# или
+node migration/migrate.js full
 
-## 🧪 Тестирование
+🔧 Полезные команды Docker
 
-### Локально
-
-```bash
-cd backend
-npm test
-```
-
-### В CI/CD
-
-Тесты автоматически запускаются при каждом `push` в ветки `main` или `master`.
-Смотри вкладку **Actions** в GitHub-репозитории.
-
-## 🔧 Полезные команды Docker
-
-```bash
-# Посмотреть список запущенных контейнеров
+# Посмотреть статус контейнеров (должны быть healthy)
 docker compose ps
 
-# Перезапустить только backend
-docker compose restart backend
-
-# Перезапустить только БД
-docker compose restart oracle-db
-
-# Зайти внутрь контейнера с БД (sqlplus)
+# Зайти внутрь Oracle (sqlplus)
 docker exec -it oracle-node-test-db sqlplus testuser/testpass@XEPDB1
 
-# Посмотреть размер образов
-docker images
+# Зайти внутрь MySQL (mysql cli)
+docker exec -it mysql-test-db mysql -utestuser -ptestpass target_db
 
-# Удалить все неиспользуемые образы (осторожно!)
+# Очистить систему от неиспользуемых образов (освобождает место)
 docker system prune -a
-```
 
-## 🔄 CI/CD Pipeline (GitHub Actions)
-
-Пайплайн `.github/workflows/ci.yml` выполняет следующие шаги:
-
-1. Скачивает код репозитория
-2. Устанавливает Node.js 22
-3. Устанавливает зависимости (`npm ci`)
-4. Поднимает Oracle в Docker через `docker compose`
-5. Ждёт готовности БД (проверка порта 1521)
-6. Запускает тесты Jest
-7. Очищает ресурсы после завершения
-
-## ⚠️ Решение частых проблем
-
-### ORA-00942: table or view does not exist
-
-**Причина:** Таблица создана не в той схеме.
-**Решение:** Пересоздай контейнер с чистыми данными:
-
-```bash
-docker compose down -v
-docker compose up -d --build
-```
-
-### ECONNREFUSED при подключении Node.js к БД
-
-**Причина:** БД ещё не готова принимать соединения.
-**Решение:** Подожди 30-60 секунд после `docker compose up`. Oracle — тяжёлая система.
-
-### Порт 1521 уже занят
-
-**Причина:** На компьютере уже запущена Oracle или другой сервис.
-**Решение:** В `docker-compose.yml` поменяй проброс порта:
-
-```yaml
-ports:
-  - "1522:1521" # Теперь на хосте будет 1522
-```
-
-## 📚 Что дальше?
-
-Возможные улучшения проекта:
-
-- [ ] Добавить миграции БД (например, через `node-oracledb` миграции)
-- [ ] Добавить эндпоинты CRUD для управления отделами и сотрудниками
-- [ ] Подключить Vue.js фронтенд
-- [ ] Добавить линтеры (ESLint, Prettier)
-- [ ] Настроить multi-stage сборку Docker для уменьшения размера образа
-
-## 📄 Лицензия
-
+⚠️ Решение частых проблем
+ORA-00942: table or view does not exist (Oracle)
+Причина: Таблица создана не в той схеме или контейнер не успел выполнить init-скрипты.
+Решение: docker compose down -v и docker compose up -d --build
+ECONNREFUSED при подключении Node.js к БД
+Причина: БД ещё не готова принимать соединения.
+Решение: Подождите 30-60 секунд. В docker-compose.yml настроен healthcheck, но при первом запуске Oracle инициализируется долго.
+PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED (MySQL)
+Причина: MySQL 8 использует caching_sha2_password по умолчанию.
+Решение: В коде миграции (mysqlConfig) уже добавлен параметр allowPublicKeyRetrieval: true. Если подключаетесь из DBeaver, добавьте этот параметр в Advanced settings драйвера.
+📚 Что дальше? (План развития)
+Добавить инкрементальную синхронизацию (CDC) по полю updated_at с сохранением состояния в таблицу sync_log
+Интегрировать шаг node migration/migrate.js schema в GitHub Actions для автоматического обновления staging-окружения
+Добавить эндпоинты CRUD (POST, PUT, DELETE) для управления отделами и сотрудниками
+Подключить Vue.js фронтенд для визуализации данных
+Настроить multi-stage сборку Docker для уменьшения размера образа Node.js
+📄 Лицензия
 MIT
+````
