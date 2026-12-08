@@ -86,6 +86,15 @@ node migration/migrate.js schema
 node migration/migrate.js data
 ```
 
+### Конвертация из схемы DDL:
+
+node backend\migration\tools\oracle-to-mysql-converter.js backend\migration\schema\oracle\employees.sql backend\migration\schema\mysql\employees.sql
+
+### Сгенерировать сразу все:
+
+cd backend\migration\tools
+.\convert-all.ps1
+
 ### 5. Остановить и удалить все данные (чистый лист)
 
 docker compose down -v

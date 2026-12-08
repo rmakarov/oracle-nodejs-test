@@ -1,0 +1,9 @@
+CREATE TABLE payouts 
+( id INT NOT NULL AUTO_INCREMENT, 
+ employee_id INT NOT NULL, 
+ amount DECIMAL(10,2) NOT NULL, 
+ payout_date DATETIME NOT NULL, 
+ status VARCHAR(20) DEFAULT 'PAID', 
+ PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE payouts ADD CONSTRAINT fk_payout_emp FOREIGN KEY (EMPLOYEE_ID) REFERENCES employees(id);

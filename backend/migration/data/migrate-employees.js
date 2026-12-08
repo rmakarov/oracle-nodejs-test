@@ -5,8 +5,8 @@ const logger = require("../utils/logger");
 async function migrateEmployees() {
 	logger.info("🚀 Начинаем миграцию таблицы employees...");
 
-	const query = "SELECT id, name, role, department_id FROM employees";
-	const columns = ["id", "name", "role", "department_id"];
+	const query = "SELECT id, name, role, department_id, hire_date FROM employees";
+	const columns = ["id", "name", "role", "department_id", "hire_date"];
 
 	let totalRows = 0;
 	let batchNumber = 0;

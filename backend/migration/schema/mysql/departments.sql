@@ -1,0 +1,6 @@
+CREATE TABLE departments 
+( id INT NOT NULL AUTO_INCREMENT, 
+ name VARCHAR(100) NOT NULL, 
+ location VARCHAR(100), 
+ PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

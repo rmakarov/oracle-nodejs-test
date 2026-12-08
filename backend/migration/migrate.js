@@ -1,6 +1,9 @@
 const { createTables } = require("./schema/create-tables");
 const { migrateDepartments } = require("./data/migrate-departments");
 const { migrateEmployees } = require("./data/migrate-employees");
+const { migrateSalaries } = require("./data/migrate-salaries");
+const { migratePayouts } = require("./data/migrate-payouts");
+const { resetAutoIncrement } = require("./utils/reset-auto-increment");
 const logger = require("./utils/logger");
 
 async function runMigration(mode = "full") {
@@ -20,13 +23,16 @@ async function runMigration(mode = "full") {
 			logger.info("📊 Этап 2: Миграция данных...");
 
 			// Порядок важен из-за Foreign Keys!
-			await migrateDepartments(); // Сначала родительская таблица
-			await migrateEmployees(); // Потом дочерняя
+			await migrateDepartments(); // 1. Родительская таблица (без FK)
+			await migrateEmployees(); // 2. FK → departments
+			await migrateSalaries(); // 3. FK → employees
+			await migratePayouts(); // 4. FK → employees
 
-			// Для "Гидры" добавите сюда:
-			// await migrateBilling();
-			// await migrateCustomers();
-			// ...
+			// После миграции данных обновляем счётчики AUTO_INCREMENT
+			logger.info("🔄 Обновление счётчиков AUTO_INCREMENT...");
+			await resetAutoIncrement();
+
+			logger.success("✅ Миграция данных завершена");
 		}
 
 		const duration = ((Date.now() - startTime) / 1000).toFixed(2);
