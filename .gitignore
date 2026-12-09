@@ -1,3 +1,18 @@
+# Зависимости и логи
 node_modules/
-.env
 *.log
+
+# Переменные окружения
+.env
+
+# Дампы баз данных (РЕАЛЬНЫЕ данные)
+*.dmp
+*.dump
+backup.sql
+dump.sql
+export_*.sql
+*_backup_*.sql
+
+# Временные файлы
+.DS_Store
+*.tmp
