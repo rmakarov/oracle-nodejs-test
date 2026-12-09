@@ -34,6 +34,7 @@ const TABLE_ORDER = [
 	"employees.sql", // FK → departments
 	"salaries.sql", // FK → employees
 	"payouts.sql", // FK → employees
+	"05_create_procedure.sql", //хранимая  процедура (для примера)
 ];
 
 // Порядок удаления — ОБРАТНЫЙ FK (сначала дочерние, потом родительские)
@@ -97,11 +98,26 @@ async function createTables() {
 
 			const sql = readSqlFile(fileName);
 
-			// multipleStatements: true позволяет выполнить
-			// и CREATE TABLE, и ALTER TABLE ... ADD CONSTRAINT одним вызовом
-			await connection.query(sql);
+			// ХАК ДЛЯ ХРАНИМЫХ ПРОЦЕДУР В NODE.JS:
+			// Если это файл процедуры, создаем отдельное подключение БЕЗ multipleStatements.
+			// Это предотвращает попытку драйвера разбить тело процедуры по внутренним точкам с запятой.
+			if (fileName.toLowerCase().includes("procedure")) {
+				const procConnection = await mysql.createConnection({
+					...mysqlConfig,
+					multipleStatements: false, // Критически важно для CREATE PROCEDURE
+				});
 
-			logger.success(`✅ ${fileName} выполнен`);
+				try {
+					await procConnection.query(sql);
+					logger.success(`✅ ${fileName} (процедура) выполнена`);
+				} finally {
+					await procConnection.end();
+				}
+			} else {
+				// Обычные таблицы создаем как раньше (с multipleStatements: true, если он у вас там настроен)
+				await connection.query(sql);
+				logger.success(`✅ ${fileName} выполнена`);
+			}
 		}
 
 		logger.success("✅ Схема создана успешно");
@@ -113,4 +129,26 @@ async function createTables() {
 	}
 }
 
-module.exports = { createTables };
+async function checkSchemaExists() {
+	let connection;
+	try {
+		connection = await mysql.createConnection(mysqlConfig);
+		// Проверяем наличие самой первой таблицы из вашего порядка создания
+		const firstTable = TABLE_ORDER[0].replace(".sql", ""); // убираем расширение, если оно есть в имени
+
+		const [rows] = await connection.query(
+			`SELECT TABLE_NAME FROM information_schema.TABLES 
+			WHERE TABLE_SCHEMA = 'target_db' AND TABLE_NAME = ?`,
+			[firstTable],
+		);
+
+		return rows.length > 0;
+	} catch (error) {
+		// Если даже подключиться не удалось или базы нет
+		return false;
+	} finally {
+		if (connection) await connection.end();
+	}
+}
+
+module.exports = { createTables, checkSchemaExists };

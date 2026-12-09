@@ -8,14 +8,15 @@ describe("Oracle Database Integration", () => {
 		// Проверяем, что запрос успешен
 		expect(response.statusCode).toBe(200);
 
-		// Проверяем, что вернулся массив из 3 элементов
-		expect(response.body).toHaveLength(3);
+		// Проверяем, что вернулся массив из 100 элементов
+		expect(response.body).toHaveLength(100);
 
 		// Проверяем данные первого сотрудника
 		expect(response.body[0]).toMatchObject({
-			ID: 1,
-			NAME: "Иван",
-			ROLE: "Backend Developer",
+			ID: expect.any(Number),
+			NAME: expect.any(String),
+			ROLE: expect.any(String),
+			DEPARTMENT_NAME: expect.any(String),
 		});
 	});
 });

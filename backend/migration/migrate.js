@@ -1,4 +1,4 @@
-const { createTables } = require("./schema/create-tables");
+const { createTables, checkSchemaExists } = require("./schema/create-tables");
 const { migrateDepartments } = require("./data/migrate-departments");
 const { migrateEmployees } = require("./data/migrate-employees");
 const { migrateSalaries } = require("./data/migrate-salaries");
@@ -12,6 +12,14 @@ async function runMigration(mode = "full") {
 	logger.info(`🚀 Запуск миграции в режиме: ${mode}`);
 
 	try {
+		// === ПРЕДПОЛЕТНАЯ ПРОВЕРКА ===
+		if (mode === "data" || mode === "full") {
+			const schemaExists = await checkSchemaExists();
+			if (!schemaExists) {
+				logger.warn("⚠️ Схема не найдена! Автоматически переключаемся в режим 'full' для создания таблиц...");
+				mode = "full";
+			}
+		}
 		// Режим 1: Только создание схемы
 		if (mode === "full" || mode === "schema") {
 			logger.info("📋 Этап 1: Создание схемы...");
