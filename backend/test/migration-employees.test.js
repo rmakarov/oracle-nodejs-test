@@ -7,6 +7,8 @@ const MYSQL_CONFIG = {
 	user: process.env.MYSQL_USER || "testuser",
 	password: process.env.MYSQL_PASS || "testpass",
 	database: process.env.MYSQL_DB || "target_db",
+	allowPublicKeyRetrieval: true, // Разрешаем получение публичного ключа для MySQL 8+
+	insecureAuth: true, // Опционально: разрешаем fallback на старые методы, если сервер просит
 };
 
 const ORACLE_CONFIG = {
