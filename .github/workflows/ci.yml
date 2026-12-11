@@ -41,6 +41,22 @@ jobs:
           docker compose ps
           echo "Oracle is ready!"
 
+      #5.1 Миграция БД
+      - name: Run database migration
+        working-directory: ./backend
+        run: node migration/migrate.js full
+        env:
+          ORACLE_HOST: localhost
+          ORACLE_PORT: 1521
+          ORACLE_USER: testuser
+          ORACLE_PASS: testpass
+          ORACLE_CONN_STR: localhost:1521/XEPDB1
+          MYSQL_HOST: localhost
+          MYSQL_PORT: 3306
+          MYSQL_USER: testuser
+          MYSQL_PASS: testpass
+          MYSQL_DB: target_db
+
       # 6. Запускаем тесты Jest
       - name: Run Jest tests
         working-directory: ./backend
