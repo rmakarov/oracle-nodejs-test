@@ -7,6 +7,10 @@ class Logger {
 		console.log(`[${new Date().toISOString()}] ✅ ${message}`);
 	}
 
+	warn(message) {
+		console.log(`[${new Date().toISOString()}] ⚠️ ${message}`);
+	}
+
 	error(message, error = null) {
 		console.error(`[${new Date().toISOString()}] ❌ ${message}`);
 		if (error) console.error(error);
