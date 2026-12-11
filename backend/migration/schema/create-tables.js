@@ -34,6 +34,7 @@ const TABLE_ORDER = [
 	"employees.sql", // FK → departments
 	"salaries.sql", // FK → employees
 	"payouts.sql", // FK → employees
+	"04_drop_procedure.sql", //хранимая  процедура -удаление
 	"05_create_procedure.sql", //хранимая  процедура (для примера)
 ];
 
