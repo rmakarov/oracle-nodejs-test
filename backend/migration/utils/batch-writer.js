@@ -28,6 +28,24 @@ async function batchInsert(tableName, columns, rows) {
 	try {
 		connection = await mysql.createConnection(mysqlConfig);
 
+		// 🔍 ОТЛАДОЧНЫЙ ЛОГ: смотрим, что именно пришло из Oracle
+		if (rows.length > 0) {
+			const sampleRow = rows[0];
+			logger.info(`🔍 ОТЛАДКА ${tableName}:`);
+			logger.info(`   Ключи в объекте из Oracle: [${Object.keys(sampleRow).join(", ")}]`);
+			logger.info(`   Ожидаемые колонки: [${columns.join(", ")}]`);
+
+			const mappedFirstRow = columns.map((col) => {
+				const val = sampleRow[col.toUpperCase()] ?? sampleRow[col];
+				return val === undefined ? "UNDEFINED!" : val;
+			});
+			logger.info(`   Результат маппинга для 1-й строки (порядок важен!): [${mappedFirstRow.join(", ")}]`);
+
+			if (mappedFirstRow[0] === "UNDEFINED!") {
+				logger.error("❌ КРИТИЧЕСКАЯ ОШИБКА: ID не найден в данных из Oracle! Проверьте регистр ключей.");
+			}
+		}
+
 		// Создаем плейсхолдеры для VALUES (?, ?, ?), (?, ?, ?), ...
 		const placeholders = rows.map(() => `(${columns.map(() => "?").join(", ")})`).join(", ");
 
