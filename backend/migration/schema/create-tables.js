@@ -21,7 +21,7 @@ const mysqlConfig = {
 	charset: "utf8mb4",
 	allowPublicKeyRetrieval: true,
 	ssl: false,
-	multipleStatements: true, // ← ключевой флаг: позволяет выполнить весь .sql файл одним запросом
+	multipleStatements: true,
 };
 
 // Папка со сконвертированными MySQL DDL
@@ -29,20 +29,13 @@ const SCHEMA_DIR = path.join(__dirname, "mysql");
 
 // Явный порядок файлов! Важно из-за Foreign Keys:
 // сначала родительские таблицы, потом дочерние.
-const TABLE_ORDER = [
-	"departments.sql", // без FK
-	"employees.sql", // FK → departments
-	"salaries.sql", // FK → employees
-	"payouts.sql", // FK → employees
-	"04_drop_procedure.sql", //хранимая  процедура -удаление
-	"05_create_procedure.sql", //хранимая  процедура (для примера)
-];
+const TABLE_ORDER = ["departments.sql", "employees.sql", "salaries.sql", "payouts.sql", "04_drop_procedure.sql", "05_create_procedure.sql"];
 
 // Порядок удаления — ОБРАТНЫЙ FK (сначала дочерние, потом родительские)
 const DROP_ORDER = ["payouts", "salaries", "employees", "departments"];
 
 /**
- * Читает SQL-файл и вырезает комментарии (-- ...), чтобы mysql2 не спотыкался
+ * Читает SQL-файл и вырезает однострочные комментарии (-- ...)
  */
 function readSqlFile(fileName) {
 	const filePath = path.join(SCHEMA_DIR, fileName);
@@ -51,7 +44,7 @@ function readSqlFile(fileName) {
 	}
 	const raw = fs.readFileSync(filePath, "utf8");
 
-	// Убираем однострочные комментарии (-- ...), но не трогаем строки внутри кавычек
+	// Убираем однострочные комментарии (-- ...)
 	const cleaned = raw
 		.split("\n")
 		.filter((line) => !line.trim().startsWith("--"))
@@ -59,6 +52,27 @@ function readSqlFile(fileName) {
 		.trim();
 
 	return cleaned;
+}
+
+/**
+ * Очищает SQL от блочных комментариев и ENGINE/CHARSET в ALTER TABLE
+ * ⚠️ НЕ схлопывает пробелы — сохраняет форматирование!
+ */
+function cleanSQL(sql) {
+	// 1. Удаляем блочные комментарии /* ... */ (включая многострочные)
+	sql = sql.replace(/\/\*[\s\S]*?\*\//g, "");
+
+	// 2. Удаляем ENGINE/CHARSET/COLLATE из ALTER TABLE ADD CONSTRAINT
+	sql = sql.replace(/(ALTER\s+TABLE\s+\w+\s+ADD\s+CONSTRAINT\s+\w+\s+FOREIGN\s+KEY\s*\(\w+\)\s*REFERENCES\s+\w+\s*\(\w+\))[\s\S]*?(ENGINE\s*=\s*InnoDB[^;]*)/gi, "$1;");
+
+	// 3. Удаляем пустые строки (но НЕ схлопываем все пробелы!)
+	sql = sql
+		.split("\n")
+		.filter((line) => line.trim() !== "")
+		.join("\n")
+		.trim();
+
+	return sql;
 }
 
 async function createTables() {
@@ -86,8 +100,6 @@ async function createTables() {
 		connection = await mysql.createConnection(mysqlConfig);
 
 		// ==================== 3. Идемпотентность: удаляем старые таблицы ====================
-		// В DDL-файлах нет IF NOT EXISTS, поэтому при повторном запуске
-		// MySQL выдал бы ошибку. Дропаем в обратном порядке FK.
 		logger.info("🧹 Очистка существующих таблиц (если есть)...");
 		for (const table of DROP_ORDER) {
 			await connection.query(`DROP TABLE IF EXISTS ${table}`);
@@ -97,15 +109,20 @@ async function createTables() {
 		for (const fileName of TABLE_ORDER) {
 			logger.info(`📋 Создание таблицы из ${fileName}...`);
 
-			const sql = readSqlFile(fileName);
+			const rawSql = readSqlFile(fileName);
+			const sql = cleanSQL(rawSql);
 
-			// ХАК ДЛЯ ХРАНИМЫХ ПРОЦЕДУР В NODE.JS:
-			// Если это файл процедуры, создаем отдельное подключение БЕЗ multipleStatements.
-			// Это предотвращает попытку драйвера разбить тело процедуры по внутренним точкам с запятой.
+			// 🔧 Проверка: если SQL пустой — пропускаем файл с предупреждением
+			if (!sql || sql.trim() === "") {
+				logger.warn(`⚠️  ${fileName} пустой после очистки — пропущен`);
+				continue;
+			}
+
+			// ХАК ДЛЯ ХРАНИМЫХ ПРОЦЕДУР
 			if (fileName.toLowerCase().includes("procedure")) {
 				const procConnection = await mysql.createConnection({
 					...mysqlConfig,
-					multipleStatements: false, // Критически важно для CREATE PROCEDURE
+					multipleStatements: false,
 				});
 
 				try {
@@ -115,7 +132,6 @@ async function createTables() {
 					await procConnection.end();
 				}
 			} else {
-				// Обычные таблицы создаем как раньше (с multipleStatements: true, если он у вас там настроен)
 				await connection.query(sql);
 				logger.success(`✅ ${fileName} выполнена`);
 			}
@@ -134,8 +150,7 @@ async function checkSchemaExists() {
 	let connection;
 	try {
 		connection = await mysql.createConnection(mysqlConfig);
-		// Проверяем наличие самой первой таблицы из вашего порядка создания
-		const firstTable = TABLE_ORDER[0].replace(".sql", ""); // убираем расширение, если оно есть в имени
+		const firstTable = TABLE_ORDER[0].replace(".sql", "");
 
 		const [rows] = await connection.query(
 			`SELECT TABLE_NAME FROM information_schema.TABLES 
@@ -145,7 +160,6 @@ async function checkSchemaExists() {
 
 		return rows.length > 0;
 	} catch (error) {
-		// Если даже подключиться не удалось или базы нет
 		return false;
 	} finally {
 		if (connection) await connection.end();

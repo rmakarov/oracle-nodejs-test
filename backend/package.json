@@ -5,7 +5,10 @@
 	"main": "index.js",
 	"scripts": {
 		"start": "node server.js",
-		"test": "jest --runInBand --bail --verbose --detectOpenHandles --forceExit"
+		"test": "jest --runInBand --bail --verbose --detectOpenHandles --forceExit",
+		"test:unit": "jest --selectProjects unit --verbose",
+		"test:integration": "jest --selectProjects integration --runInBand --verbose --detectOpenHandles --forceExit",
+		"test:all": "jest --verbose"
 	},
 	"keywords": [],
 	"author": "",
