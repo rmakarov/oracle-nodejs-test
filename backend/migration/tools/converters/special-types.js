@@ -72,38 +72,7 @@ function convertConstraints(ddl) {
 	return result;
 }
 
-/**
- * Конвертация функций для специальных типов
- */
-function convertFunctions(ddl) {
-	let result = ddl;
-
-	// JSON функции Oracle → MySQL
-	// JSON_VALUE(col, '$.key') → col->>'$.key'
-	result = result.replace(/JSON_VALUE\s*\(\s*(\w+)\s*,\s*'([^']+)'\s*\)/gi, "$1->>'$2'");
-
-	// JSON_QUERY(col, '$.key') → col->'$.key'
-	result = result.replace(/JSON_QUERY\s*\(\s*(\w+)\s*,\s*'([^']+)'\s*\)/gi, "$1->'$2'");
-
-	// JSON_EXISTS(col, '$.key') → JSON_CONTAINS_PATH(col, 'one', '$.key')
-	result = result.replace(/JSON_EXISTS\s*\(\s*(\w+)\s*,\s*'([^']+)'\s*\)/gi, "JSON_CONTAINS_PATH($1, 'one', '$2')");
-
-	// XML функции — не переносятся, добавляем комментарий
-	result = result.replace(/EXTRACT\s*\([^)]+\)/gi, "/* ⚠️ EXTRACT не переносится — парсинг в приложении */ NULL");
-	result = result.replace(/XMLQUERY\s*\([^)]+\)/gi, "/* ⚠️ XMLQUERY не переносится — парсинг в приложении */ NULL");
-	result = result.replace(/XMLTABLE\s*\([^)]+\)/gi, "/* ⚠️ XMLTABLE не переносится — парсинг в приложении */ NULL");
-
-	// SDO функции → ST функции
-	result = result.replace(/SDO_WITHIN_DISTANCE/gi, "ST_Distance");
-	result = result.replace(/SDO_RELATE/gi, "ST_Intersects");
-	result = result.replace(/SDO_GEOM\.SDO_AREA/gi, "ST_Area");
-	result = result.replace(/SDO_GEOM\.SDO_LENGTH/gi, "ST_Length");
-
-	return result;
-}
-
 module.exports = {
 	convertTypes,
 	convertConstraints,
-	convertFunctions,
 };

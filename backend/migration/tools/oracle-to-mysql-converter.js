@@ -11,6 +11,7 @@ const binaryConverter = require("./converters/binary-types");
 const datetimeConverter = require("./converters/datetime-types");
 const specialConverter = require("./converters/special-types");
 const partitionConverter = require("./converters/partition-types");
+const functionsConverter = require("./converters/oracle-functions");
 
 /**
  * Главная функция конвертации Oracle DDL → MySQL DDL
@@ -33,7 +34,6 @@ function convertOracleDDLToMySQL(oracleDDL, sourceSchema = "TESTUSER", targetSch
 
 	// ШАГ 3: Конвертация специальных типов
 	mysqlDDL = specialConverter.convertTypes(mysqlDDL);
-	mysqlDDL = specialConverter.convertFunctions(mysqlDDL);
 	mysqlDDL = specialConverter.convertConstraints(mysqlDDL);
 
 	// ШАГ 4: Конвертация числовых типов
@@ -52,7 +52,12 @@ function convertOracleDDLToMySQL(oracleDDL, sourceSchema = "TESTUSER", targetSch
 
 	// ШАГ 7: Конвертация типов даты/времени
 	mysqlDDL = datetimeConverter.convertTypes(mysqlDDL);
-	mysqlDDL = datetimeConverter.convertFunctions(mysqlDDL);
+
+	// ШАГ 7.5: Конвертация PARTITION BY (ДО добавления ENGINE!)
+	mysqlDDL = partitionConverter.convertPartitioning(mysqlDDL);
+
+	// ШАГ 7.6: ВСЕ Oracle-функции в одном месте
+	mysqlDDL = functionsConverter.convertAll(mysqlDDL);
 
 	// ШАГ 8: Удаление CREATE UNIQUE INDEX
 	mysqlDDL = mysqlDDL.replace(/CREATE\s+UNIQUE\s+INDEX[^;]+;/gi, "");
@@ -65,9 +70,6 @@ function convertOracleDDLToMySQL(oracleDDL, sourceSchema = "TESTUSER", targetSch
 		/ALTER\s+TABLE\s+(\w+)\s+ADD\s+CONSTRAINT\s+(\w+)\s+FOREIGN\s+KEY\s*\((\w+)\)\s*REFERENCES\s+(\w+)\s*\((\w+)\)\s*;?/gi,
 		"ALTER TABLE $1 ADD CONSTRAINT $2 FOREIGN KEY ($3) REFERENCES $4($5);",
 	);
-
-	// ШАГ 10.5: Конвертация PARTITION BY (ДО добавления ENGINE!)
-	mysqlDDL = partitionConverter.convertPartitioning(mysqlDDL);
 
 	// ШАГ 11: Исправление CREATE TABLE — добавление ENGINE и CHARSET
 	// ⚠️ ИСПРАВЛЕНО: негативный lookahead, чтобы НЕ трогать партиционированные

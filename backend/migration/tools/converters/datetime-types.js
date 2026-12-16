@@ -13,27 +13,27 @@ function convertTypes(ddl) {
 	result = result.replace(/\bDATE\b/gi, "DATETIME /* ⚠️ Oracle DATE = дата+время, MySQL DATE = только дата */");
 
 	// 2. TIMESTAMP(p) WITH TIME ZONE (специфичный — сначала!)
-	result = result.replace(/TIMESTAMP\s*\(\s*(\d+)\s*\)\s+WITH\s+TIME\s+ZONE/gi, (match, pStr) => {
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)TIMESTAMP\s*\(\s*(\d+)\s*\)\s+WITH\s+TIME\s+ZONE/gi, (match, pStr) => {
 		const p = parseInt(pStr, 10);
 		const precision = p > 6 ? 6 : p;
 		return `DATETIME(${precision}) /* ⚠️ зона в отдельном столбце VARCHAR(6) */`;
 	});
 
 	// 3. TIMESTAMP WITH TIME ZONE (без параметров)
-	result = result.replace(/\bTIMESTAMP\s+WITH\s+TIME\s+ZONE\b/gi, "DATETIME(6) /* ⚠️ зона в отдельном столбце VARCHAR(6), не MySQL TIMESTAMP (1970-2038) */");
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)\bTIMESTAMP\s+WITH\s+TIME\s+ZONE\b/gi, "DATETIME(6) /* ⚠️ зона в отдельном столбце VARCHAR(6), не MySQL TIMESTAMP (1970-2038) */");
 
 	// 4. TIMESTAMP(p) WITH LOCAL TIME ZONE
-	result = result.replace(/TIMESTAMP\s*\(\s*(\d+)\s*\)\s+WITH\s+LOCAL\s+TIME\s+ZONE/gi, (match, pStr) => {
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)TIMESTAMP\s*\(\s*(\d+)\s*\)\s+WITH\s+LOCAL\s+TIME\s+ZONE/gi, (match, pStr) => {
 		const p = parseInt(pStr, 10);
 		const precision = p > 6 ? 6 : p;
 		return `DATETIME(${precision}) /* ⚠️ зона не хранится, конвертация по сессии */`;
 	});
 
 	// 5. TIMESTAMP WITH LOCAL TIME ZONE (без параметров)
-	result = result.replace(/\bTIMESTAMP\s+WITH\s+LOCAL\s+TIME\s+ZONE\b/gi, "DATETIME(6) /* ⚠️ зона не хранится, конвертация по сессии */");
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)\bTIMESTAMP\s+WITH\s+LOCAL\s+TIME\s+ZONE\b/gi, "DATETIME(6) /* ⚠️ зона не хранится, конвертация по сессии */");
 
 	// 6. TIMESTAMP(p) — с параметром точности
-	result = result.replace(/TIMESTAMP\s*\(\s*(\d+)\s*\)/gi, (match, pStr) => {
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)TIMESTAMP\s*\(\s*(\d+)\s*\)/gi, (match, pStr) => {
 		const p = parseInt(pStr, 10);
 		if (p > 6) {
 			return `DATETIME(6) /* ⚠️ TIMESTAMP(${p}): 7-${p} знак отбрасывается. Если значим — DECIMAL(20,9) */`;
@@ -42,7 +42,7 @@ function convertTypes(ddl) {
 	});
 
 	// 7. TIMESTAMP без параметров (самое общее — в конце!)
-	result = result.replace(/\bTIMESTAMP\b/gi, "DATETIME(6) /* ⚠️ Oracle TIMESTAMP = TIMESTAMP(6) = микросекунды */");
+	result = result.replace(/(?<!CURRENT_)(?<!SYS)\bTIMESTAMP\b/gi, "DATETIME(6) /* ⚠️ Oracle TIMESTAMP = TIMESTAMP(6) = микросекунды */");
 
 	// 8. INTERVAL YEAR TO MONTH
 	result = result.replace(/\bINTERVAL\s+YEAR\s+TO\s+MONTH\b/gi, "INT /* ⚠️ месяцы. Если нужна структура 'годы+месяцы' — VARCHAR(14) 'P2Y3M' */");
@@ -58,35 +58,6 @@ function convertTypes(ddl) {
 
 	// 10. INTERVAL DAY TO SECOND (без параметров)
 	result = result.replace(/\bINTERVAL\s+DAY\s+TO\s+SECOND\b/gi, "BIGINT /* ⚠️ микросекунды. Не TIME (лимит ~35 дней, INTERVAL до 999999 дней) */");
-
-	return result;
-}
-
-/**
- * Конвертация функций даты/времени
- */
-function convertFunctions(ddl) {
-	let result = ddl;
-
-	// SYSDATE → CURRENT_TIMESTAMP (в DEFAULT) или NOW() (в WHERE)
-	// В DEFAULT контексте
-	result = result.replace(/DEFAULT\s+SYSDATE/gi, "DEFAULT CURRENT_TIMESTAMP");
-	result = result.replace(/DEFAULT\s+SYSTIMESTAMP/gi, "DEFAULT CURRENT_TIMESTAMP(6)");
-
-	// SYSDATE в выражениях (WHERE, SET) → NOW()
-	// ⚠️ Разница: Oracle SYSDATE = время выполнения (нестабильно), MySQL NOW() = время начала запроса (стабильно)
-	result = result.replace(/\bSYSDATE\b/gi, "NOW() /* ⚠️ Oracle SYSDATE нестабильна в запросе, MySQL NOW() стабильна */");
-	result = result.replace(/\bSYSTIMESTAMP\b/gi, "NOW(6) /* ⚠️ + зона сессии */");
-
-	// CURRENT_DATE → CURRENT_DATE (работает с DATE-колонкой)
-	// CURDATE() возвращает DATE, не DATETIME — время теряется
-	result = result.replace(/DEFAULT\s+CURRENT_DATE/gi, "DEFAULT CURRENT_DATE");
-	result = result.replace(/\bCURRENT_DATE\b(?!\s*\()/gi, "CURRENT_DATE /* ⚠️ возвращает DATE, не DATETIME */");
-
-	// CURRENT_TIMESTAMP → CURRENT_TIMESTAMP
-	// В MySQL CURRENT_TIMESTAMP = NOW() без дробной части, CURRENT_TIMESTAMP(6) = NOW(6)
-	result = result.replace(/CURRENT_TIMESTAMP\s*\(\s*(\d+)\s*\)/gi, "CURRENT_TIMESTAMP($1)");
-	// CURRENT_TIMESTAMP без параметров → CURRENT_TIMESTAMP (оставляем)
 
 	return result;
 }
@@ -110,6 +81,5 @@ function addWarnings(ddl) {
 
 module.exports = {
 	convertTypes,
-	convertFunctions,
 	addWarnings,
 };

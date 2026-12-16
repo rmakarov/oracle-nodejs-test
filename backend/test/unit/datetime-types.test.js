@@ -1,4 +1,4 @@
-const { convertTypes, convertFunctions } = require("../../migration/tools/converters/datetime-types");
+const { convertTypes } = require("../../migration/tools/converters/datetime-types");
 
 describe("convertTypes", () => {
 	test("DATE → DATETIME с комментарием", () => {
@@ -69,29 +69,5 @@ describe("convertTypes", () => {
 	test("INTERVAL DAY(p) TO SECOND(s) где s>6 → DECIMAL(30,9)", () => {
 		const result = convertTypes("col INTERVAL DAY(3) TO SECOND(9)");
 		expect(result).toContain("DECIMAL(30,9)");
-	});
-});
-
-describe("convertFunctions", () => {
-	test("DEFAULT SYSDATE → DEFAULT CURRENT_TIMESTAMP", () => {
-		const result = convertFunctions("col DATE DEFAULT SYSDATE");
-		expect(result).toContain("DEFAULT CURRENT_TIMESTAMP");
-	});
-
-	test("DEFAULT SYSTIMESTAMP → DEFAULT CURRENT_TIMESTAMP(6)", () => {
-		const result = convertFunctions("col TIMESTAMP DEFAULT SYSTIMESTAMP");
-		expect(result).toContain("DEFAULT CURRENT_TIMESTAMP(6)");
-	});
-
-	test("SYSDATE в выражении → NOW() с комментарием", () => {
-		const result = convertFunctions("WHERE created_at > SYSDATE");
-		expect(result).toContain("NOW()");
-		expect(result).toContain("⚠️");
-	});
-
-	test("SYSTIMESTAMP → NOW(6) с комментарием", () => {
-		const result = convertFunctions("col SYSTIMESTAMP");
-		expect(result).toContain("NOW(6)");
-		expect(result).toContain("⚠️");
 	});
 });

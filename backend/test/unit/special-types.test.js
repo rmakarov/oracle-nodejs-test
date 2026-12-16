@@ -1,4 +1,4 @@
-const { convertTypes, convertConstraints, convertFunctions } = require("../../migration/tools/converters/special-types");
+const { convertTypes, convertConstraints } = require("../../migration/tools/converters/special-types");
 
 describe("convertTypes", () => {
 	test("JSON → JSON с комментарием", () => {
@@ -72,45 +72,5 @@ describe("convertTypes", () => {
 		expect(result).toContain("TINYINT(1)");
 		expect(result).toContain("⚠️");
 		expect(result).toContain("нет нативного BOOLEAN");
-	});
-});
-
-describe("convertFunctions", () => {
-	test("JSON_VALUE(col, '$.key') → col->>'$.key'", () => {
-		const result = convertFunctions("JSON_VALUE(data, '$.name')");
-		expect(result).toContain("->>'$.name'");
-	});
-
-	test("JSON_QUERY(col, '$.key') → col->'$.key'", () => {
-		const result = convertFunctions("JSON_QUERY(data, '$.address')");
-		expect(result).toContain("->'$.address'");
-	});
-
-	test("JSON_EXISTS(col, '$.key') → JSON_CONTAINS_PATH", () => {
-		const result = convertFunctions("JSON_EXISTS(data, '$.email')");
-		expect(result).toContain("JSON_CONTAINS_PATH");
-		expect(result).toContain("'$.email'");
-	});
-
-	test("EXTRACT → комментарий о парсинге", () => {
-		const result = convertFunctions("EXTRACT(xml, '/root/child')");
-		expect(result).toContain("⚠️");
-		expect(result).toContain("не переносится");
-	});
-
-	test("XMLQUERY → комментарий о парсинге", () => {
-		const result = convertFunctions("XMLQUERY('...' PASSING xml)");
-		expect(result).toContain("⚠️");
-		expect(result).toContain("не переносится");
-	});
-
-	test("SDO_WITHIN_DISTANCE → ST_Distance", () => {
-		const result = convertFunctions("SDO_WITHIN_DISTANCE(geom, point, 'distance=1000')");
-		expect(result).toContain("ST_Distance");
-	});
-
-	test("SDO_RELATE → ST_Intersects", () => {
-		const result = convertFunctions("SDO_RELATE(geom1, geom2, 'mask=ANYINTERACT')");
-		expect(result).toContain("ST_Intersects");
 	});
 });
