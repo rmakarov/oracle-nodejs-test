@@ -89,6 +89,90 @@ describe("convertTypes", () => {
 	});
 });
 
+describe("convertCheckToEnum", () => {
+	test("inline VARCHAR2 + CHECK → ENUM", () => {
+		const input = `CREATE TABLE t (status VARCHAR2(10) CHECK (status IN ('A','B','C')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("status ENUM('A','B','C')");
+		expect(output).not.toContain("CHECK");
+		expect(output).not.toContain("VARCHAR2");
+	});
+
+	test("NVARCHAR2 + CHECK → ENUM", () => {
+		const input = `CREATE TABLE t (s NVARCHAR2(20) CHECK (s IN ('X','Y')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('X','Y')");
+	});
+
+	test("VARCHAR без размера + CHECK → ENUM", () => {
+		const input = `CREATE TABLE t (s VARCHAR CHECK (s IN ('A','B')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('A','B')");
+	});
+
+	test("CONSTRAINT между типом и CHECK", () => {
+		const input = `CREATE TABLE t (status VARCHAR2(10) CONSTRAINT chk CHECK (status IN ('A','B')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('A','B')");
+		expect(output).not.toContain("chk");
+	});
+
+	test("отдельный CONSTRAINT CHECK → ENUM + удаление CONSTRAINT", () => {
+		const input = `CREATE TABLE t (
+			status VARCHAR2(10),
+			CONSTRAINT chk_status CHECK (status IN ('NEW','OLD'))
+		);`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("status ENUM('NEW','OLD')");
+		expect(output).not.toContain("chk_status");
+		expect(output).not.toContain("CHECK");
+	});
+
+	test("числовой CHECK НЕ конвертируется", () => {
+		const input = `CREATE TABLE t (level NUMBER(2) CHECK (level IN (1,2,3)));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("CHECK");
+		expect(output).not.toContain("ENUM");
+	});
+
+	test("NOT IN не конвертируется", () => {
+		const input = `CHECK (status NOT IN ('X','Y'))`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("NOT IN");
+	});
+
+	test("составной CHECK с AND не конвертируется", () => {
+		const input = `CHECK (status IN ('A','B') AND deleted = 0)`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("AND");
+	});
+
+	test("двойные кавычки → одинарные в ENUM", () => {
+		const input = `CREATE TABLE t (s VARCHAR2(5) CHECK (s IN ("A","B")));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('A','B')");
+	});
+
+	test("запятая внутри значения не ломает парсинг", () => {
+		const input = `CREATE TABLE t (city VARCHAR2(50) CHECK (city IN ('New York, NY','LA')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('New York, NY','LA')");
+	});
+
+	test("NULL в списке фильтруется", () => {
+		const input = `CREATE TABLE t (s VARCHAR2(5) CHECK (s IN ('A','B',NULL)));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('A','B')");
+		expect(output).not.toContain("NULL");
+	});
+
+	test("экранированные кавычки '' сохраняются", () => {
+		const input = `CREATE TABLE t (s VARCHAR2(10) CHECK (s IN ('O''Brien','Smith')));`;
+		const output = convertCheckToEnum(input);
+		expect(output).toContain("ENUM('O''Brien','Smith')");
+	});
+});
+
 describe("convertDefaults", () => {
 	test("EMPTY_BLOB() → x''", () => {
 		const result = convertDefaults("col BLOB DEFAULT EMPTY_BLOB()");

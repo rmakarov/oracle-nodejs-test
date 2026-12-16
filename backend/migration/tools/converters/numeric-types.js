@@ -23,9 +23,9 @@ function convertNumberType(precision, scale) {
 		return `DECIMAL(${precision},${scale})`;
 	}
 
-	// Отрицательный масштаб — MySQL не поддерживает
+	// Отрицательный масштаб — MySQL не поддерживает (Oracle округляет до десятков/сотен)
 	if (scale !== null && scale !== undefined && scale < 0) {
-		return `DECIMAL(${precision},0) /* ⚠️ Oracle NUMBER(${precision},${scale}) округлял до сотен — реализовать в приложении */`;
+		return `DECIMAL(${precision},0) /* ⚠️ Oracle NUMBER(${precision},${scale}) округлял до разрядов. Требуется проверка логики в приложении */`;
 	}
 
 	// Целые числа — по точности
@@ -51,90 +51,84 @@ function convertFloatType(precision) {
 function convertTypes(ddl) {
 	let result = ddl;
 
-	// 1. NUMBER(p,s) — ПЕРВЫМ
-	result = result.replace(/NUMBER\s*\(\s*(\d+)\s*(?:,\s*(-?\d+))?\s*\)/gi, (match, precision, scale) => {
+	// 1. NUMBER, NUMBER(p), NUMBER(p,s) — ОДНИМ универсальным regex!
+	// \bNUMBER\b - граница слова
+	// \s* - возможные пробелы перед скобкой
+	// (?:\(\s*(\d+)\s*(?:,\s*(-?\d+))?\s*\))? - опциональная группа с параметрами (точность и масштаб)
+	result = result.replace(/\bNUMBER\b\s*(?:\(\s*(\d+)\s*(?:,\s*(-?\d+))?\s*\))?/gi, (match, precision, scale) => {
+		if (precision === undefined) {
+			// NUMBER без параметров.
+			// Примечание: Oracle NUMBER без параметров хранит до 38 цифр.
+			// BIGINT хранит до 19. Если у вас там ID, BIGINT ок. Если деньги/большие числа, лучше DECIMAL(38,0).
+			return "BIGINT /* ⚠️ Oracle NUMBER без параметров может хранить до 38 цифр. Убедитесь, что BIGINT (до 19 цифр) достаточно */";
+		}
 		const p = parseInt(precision, 10);
 		const s = scale !== undefined ? parseInt(scale, 10) : 0;
 		return convertNumberType(p, s);
 	});
 
-	// 2. FLOAT(n) и FLOAT без параметров — ОДНИМ regex!
-	result = result.replace(/\bFLOAT\b(\s*\(\s*(\d+)\s*\))?/gi, (match, hasParams, n) => {
-		if (hasParams) {
+	// 2. FLOAT(n) и FLOAT без параметров
+	result = result.replace(/\bFLOAT\b\s*(?:\(\s*(\d+)\s*\))?/gi, (match, n) => {
+		if (n !== undefined) {
 			// FLOAT(n) — биты двоичной точности
 			return convertFloatType(parseInt(n, 10));
 		}
-		// FLOAT без параметров
-		return "DECIMAL(38,10)";
+		// FLOAT без параметров в Oracle эквивалентен FLOAT(126), что в MySQL является DOUBLE
+		return "DOUBLE";
 	});
 
-	// 3. NUMBER(p,s) и NUMBER без параметров — ОДНИМ regex!
-	result = result.replace(/\bNUMBER\b(\s*\(\s*(\d+)\s*(?:,\s*(-?\d+))?\s*\))?/gi, (match, hasParams, precision, scale) => {
-		if (hasParams) {
-			const p = parseInt(precision, 10);
-			const s = scale !== undefined ? parseInt(scale, 10) : 0;
-			return convertNumberType(p, s);
-		}
-		// NUMBER без параметров → BIGINT (для FK на IDENTITY-колонки)
-		return "BIGINT"; // ✅ ИЗМЕНЕНО
-	});
-
-	// 4. BINARY_FLOAT → FLOAT
+	// 3. BINARY_FLOAT → FLOAT
 	result = result.replace(/\bBINARY_FLOAT\b/gi, "FLOAT");
 
-	// 5. BINARY_DOUBLE → DOUBLE
+	// 4. BINARY_DOUBLE → DOUBLE
 	result = result.replace(/\bBINARY_DOUBLE\b/gi, "DOUBLE");
 
-	// 6. REAL → DOUBLE
+	// 5. REAL → DOUBLE
 	result = result.replace(/\bREAL\b/gi, "DOUBLE");
 
-	// 7. DOUBLE PRECISION → DOUBLE
+	// 6. DOUBLE PRECISION → DOUBLE
 	result = result.replace(/\bDOUBLE\s+PRECISION\b/gi, "DOUBLE");
 
-	// 8. SMALLINT (Oracle) → DECIMAL(38)
-	result = result.replace(/\bSMALLINT\b/gi, "DECIMAL(38,0) /* ⚠️ Oracle SMALLINT = NUMBER(38), не 16-битное */");
+	// 7. SMALLINT / INTEGER в Oracle — это на самом деле NUMBER(38)
+	// Оставляем предупреждение, так как в MySQL это 16 и 32 бита соответственно
+	result = result.replace(/\bSMALLINT\b/gi, "DECIMAL(38,0) /* ⚠️ Oracle SMALLINT = NUMBER(38), а не 16-битное */");
+	result = result.replace(/\bINTEGER\b/gi, "DECIMAL(38,0) /* ⚠️ Oracle INTEGER = NUMBER(38), а не 32-битное */");
 
-	// 9. INTEGER → DECIMAL(38)
-	result = result.replace(/\bINTEGER\b/gi, "DECIMAL(38,0) /* ⚠️ Oracle INTEGER = NUMBER(38), не 32-битное */");
+	// 8. NUMERIC(p,s), DEC(p,s) и их варианты без параметров
+	result = result.replace(/\b(?:NUMERIC|DEC)\b\s*(?:\(\s*(\d+)\s*(?:,\s*(\d+))?\s*\))?/gi, (match, p, s) => {
+		if (p !== undefined) {
+			return `DECIMAL(${p},${s !== undefined ? s : 0})`;
+		}
+		return "DECIMAL(38,0) /* NUMERIC/DEC без параметров */";
+	});
 
-	// 10. NUMERIC(p,s), DEC(p,s)
-	result = result.replace(/NUMERIC\s*\(\s*(\d+)\s*(?:,\s*(\d+))?\s*\)/gi, (match, p, s) => `DECIMAL(${p},${s || 0})`);
-	result = result.replace(/DEC\s*\(\s*(\d+)\s*(?:,\s*(\d+))?\s*\)/gi, (match, p, s) => `DECIMAL(${p},${s || 0})`);
-
-	// 11. PLS_INTEGER / BINARY_INTEGER / SIMPLE_INTEGER → INT
-	result = result.replace(/\bPLS_INTEGER\b/gi, "INT");
-	result = result.replace(/\bBINARY_INTEGER\b/gi, "INT");
-	result = result.replace(/\bSIMPLE_INTEGER\b/gi, "INT");
+	// 9. PLS_INTEGER / BINARY_INTEGER / SIMPLE_INTEGER → INT
+	result = result.replace(/\b(?:PLS_INTEGER|BINARY_INTEGER|SIMPLE_INTEGER)\b/gi, "INT");
 
 	return result;
 }
+
 /**
  * Конвертация IDENTITY и SEQUENCE → AUTO_INCREMENT
  */
 function convertIdentity(ddl) {
 	let result = ddl;
 
-	// NUMBER GENERATED ALWAYS AS IDENTITY → BIGINT AUTO_INCREMENT
-	result = result.replace(/DECIMAL\(38,0\)\s+GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY[^,]*/gi, "BIGINT NOT NULL AUTO_INCREMENT");
-
-	// Если NUMBER(p) был конвертирован в INT/BIGINT/SMALLINT/TINYINT + IDENTITY
-	result = result.replace(/((?:TINYINT|SMALLINT|INT|BIGINT|DECIMAL\([^)]+\))\s+GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY[^,]*)/gi, (match) => {
-		if (match.match(/DECIMAL/)) {
+	// Учитываем возможный комментарий /* ... */ между типом данных и GENERATED
+	// \s*(?:\/\*[\s\S]*?\*\/)?\s* позволяет иметь пробелы, комментарий и снова пробелы
+	result = result.replace(/((?:DECIMAL\([^)]+\)|TINYINT|SMALLINT|INT|BIGINT)\s*(?:\/\*[\s\S]*?\*\/)?\s*)GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY/gi, (match, typePart) => {
+		// Если тип был заменён на DECIMAL (из-за большой точности), для AUTO_INCREMENT нужен BIGINT
+		if (typePart.includes("DECIMAL")) {
 			return "BIGINT NOT NULL AUTO_INCREMENT";
 		}
-		return match.replace(/GENERATED\s+(?:ALWAYS|BY\s+DEFAULT)\s+AS\s+IDENTITY[^,]*/gi, "NOT NULL AUTO_INCREMENT");
+		// Очищаем имя типа от комментариев для аккуратного результата
+		const cleanType = typePart.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+		return `${cleanType} NOT NULL AUTO_INCREMENT`;
 	});
 
-	// Параметры SEQUENCE уже удаляются в removeOraclePhysicalParams,
-	// но на всякий случай (с \s* вместо \s+ для начала строки):
-	result = result.replace(/\s*INCREMENT\s+BY\s+\d+/gi, "");
-	result = result.replace(/\s*START\s+WITH\s+\d+/gi, "");
-	result = result.replace(/\s*MINVALUE\s+\d+/gi, "");
-	result = result.replace(/\s*MAXVALUE\s+\d+/gi, "");
-	result = result.replace(/\s*NOCYCLE\s*/gi, "");
-	result = result.replace(/\s*NOORDER\s*/gi, "");
-	result = result.replace(/\s*CACHE\s+\d+/gi, "");
-	result = result.replace(/\s*NOCACHE\s*/gi, "");
+	// Очистка параметров SEQUENCE (если они вдруг остались)
+	result = result.replace(/\s+(?:INCREMENT\s+BY|START\s+WITH|MINVALUE|MAXVALUE|CACHE|NOCACHE)\s+\d*/gi, "");
+	result = result.replace(/\s+(?:NOCYCLE|NOORDER)\s*/gi, "");
 
 	return result;
 }
