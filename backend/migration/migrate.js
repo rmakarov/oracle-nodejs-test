@@ -1,4 +1,6 @@
 const { createTables, checkSchemaExists } = require("./schema/create-tables");
+const { createSequences } = require("./schema/create-sequences");
+const { createTriggers } = require("./schema/create-triggers");
 const { migrateDepartments } = require("./data/migrate-departments");
 const { migrateEmployees } = require("./data/migrate-employees");
 const { migrateSalaries } = require("./data/migrate-salaries");
@@ -24,6 +26,11 @@ async function runMigration(mode = "full") {
 		if (mode === "full" || mode === "schema") {
 			logger.info("📋 Этап 1: Создание схемы...");
 			await createTables();
+			logger.info("🔢 Этап 1.5: Эмуляция SEQUENCE...");
+			await createSequences();
+
+			logger.info("🔔 Этап 1.6: Перенос TRIGGER...");
+			await createTriggers();
 		}
 
 		// Режим 2: Только миграция данных

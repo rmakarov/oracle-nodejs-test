@@ -209,11 +209,27 @@ function cleanWhitespace(text) {
 	return text.trim();
 }
 
+/**
+ * Oracle конкатенация: a || b || 'c' → CONCAT(CONCAT(a, b), 'c')
+ * Простые выражения; вложенные скобки внутри операндов не поддерживаются.
+ */
+function convertConcatOperator(text) {
+	const operand = String.raw`(?:'[^']*'|\w+\s*\([^)]*\)|[\w$.]+)`;
+	const re = new RegExp(`(${operand})\\s*\\|\\|\\s*(${operand})`, "gi");
+	let prev;
+	while (prev !== text) {
+		prev = text;
+		text = text.replace(re, "CONCAT($1, $2)");
+	}
+	return text;
+}
+
 module.exports = {
 	replaceWordBoundary,
 	replacePreservingCase,
 	removeOraclePhysicalParams,
 	removeSchemaPrefix,
 	toLowerCaseIdentifiers,
+	convertConcatOperator,
 	cleanWhitespace,
 };

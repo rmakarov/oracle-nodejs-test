@@ -6,6 +6,7 @@
 - **MySQL 8.0** (приемник) для демонстрации гетерогенной миграции
 - **Node.js + Express** бэкенд с REST API
 - **Production-ready миграционный движок**: потоковое чтение (Streaming), пакетная запись (Batch Upsert), разделение на схему и данные
+  sequence-converter
 - **Jest** тесты с интеграцией с реальной БД
 - **GitHub Actions** CI/CD пайплайн
 
@@ -14,6 +15,7 @@
 - ✅ Поднятие всего стека (Oracle + MySQL + Backend) одной командой `docker compose up`
 - ✅ Автоматическая инициализация Oracle из SQL-скриптов при первом старте
 - ✅ **Миграция данных без переполнения памяти**: чтение из Oracle курсорами (ResultSet), запись в MySQL батчами (ON DUPLICATE KEY UPDATE)
+- ✅ **Автоматический перенос VIEW, PROCEDURE, TRIGGER и SEQUENCE** из метаданных Oracle (USER_VIEWS / USER_SOURCE / USER_TRIGGERS / USER_SEQUENCES) с best-effort конвертацией и явными предупреждениями для ручной проверки
 - ✅ Гибкий запуск миграции: полная (`full`), только схема (`schema`), только данные (`data`)
 - ✅ Автоматические тесты на Jest + Supertest
 - ✅ CI/CD пайплайн в GitHub Actions

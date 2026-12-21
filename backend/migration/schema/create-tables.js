@@ -29,7 +29,7 @@ const SCHEMA_DIR = path.join(__dirname, "mysql");
 
 // Явный порядок файлов! Важно из-за Foreign Keys:
 // сначала родительские таблицы, потом дочерние.
-const TABLE_ORDER = ["departments.sql", "employees.sql", "salaries.sql", "payouts.sql", "04_drop_procedure.sql", "05_create_procedure.sql"];
+const TABLE_ORDER = ["departments.sql", "employees.sql", "salaries.sql", "payouts.sql", "audit_log.sql", "04_drop_procedure.sql", "05_create_procedure.sql"];
 
 // Порядок удаления — ОБРАТНЫЙ FK (сначала дочерние, потом родительские)
 const DROP_ORDER = ["payouts", "salaries", "employees", "departments"];
@@ -98,6 +98,19 @@ async function createTables() {
 
 		// ==================== 2. Подключение к базе ====================
 		connection = await mysql.createConnection(mysqlConfig);
+
+		// ==================== 2.5. Очистка триггеров и секвенций ====================
+		logger.info("🧹 Очистка существующих триггеров и секвенций...");
+		try {
+			const [triggers] = await connection.query(`SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = 'target_db'`);
+			for (const t of triggers) {
+				await connection.query(`DROP TRIGGER IF EXISTS ${t.TRIGGER_NAME}`);
+			}
+			await connection.query(`DROP TABLE IF EXISTS seq_state`);
+			await connection.query(`DROP FUNCTION IF EXISTS nextval`);
+		} catch (err) {
+			logger.warn(`⚠️ Очистка триггеров/секвенций: ${err.message}`);
+		}
 
 		// ==================== 3. Идемпотентность: удаляем старые таблицы ====================
 		logger.info("🧹 Очистка существующих таблиц (если есть)...");
