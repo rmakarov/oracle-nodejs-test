@@ -6,32 +6,37 @@ CONNECT testuser/testpass@XEPDB1;
 -- Позволяет запускать скрипт повторно без ошибок
 -- ==============================================================================
 BEGIN
-   EXECUTE IMMEDIATE 'DROP TABLE payouts CASCADE CONSTRAINTS';
+EXECUTE IMMEDIATE 'DROP VIEW v_emp_summary';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 BEGIN
-   EXECUTE IMMEDIATE 'DROP TABLE salaries CASCADE CONSTRAINTS';
+EXECUTE IMMEDIATE 'DROP TABLE payouts CASCADE CONSTRAINTS';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 BEGIN
-   EXECUTE IMMEDIATE 'DROP TABLE employees CASCADE CONSTRAINTS';
+EXECUTE IMMEDIATE 'DROP TABLE salaries CASCADE CONSTRAINTS';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 BEGIN
-   EXECUTE IMMEDIATE 'DROP TABLE departments CASCADE CONSTRAINTS';
+EXECUTE IMMEDIATE 'DROP TABLE employees CASCADE CONSTRAINTS';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 BEGIN
-   EXECUTE IMMEDIATE 'DROP TABLE audit_log CASCADE CONSTRAINTS';
+EXECUTE IMMEDIATE 'DROP TABLE departments CASCADE CONSTRAINTS';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
 BEGIN
-   EXECUTE IMMEDIATE 'DROP SEQUENCE emp_audit_seq';
+EXECUTE IMMEDIATE 'DROP TABLE audit_log CASCADE CONSTRAINTS';
+EXCEPTION WHEN OTHERS THEN NULL;
+END;
+/
+BEGIN
+EXECUTE IMMEDIATE 'DROP SEQUENCE emp_audit_seq';
 EXCEPTION WHEN OTHERS THEN NULL;
 END;
 /
@@ -218,9 +223,25 @@ END;
 /
 
 -- ==============================================================================
--- 8. ФИНАЛЬНАЯ ПРОВЕРКА
+-- 8. ПРЕДСТАВЛЕНИЕ (VIEW) — демо для проверки конвертера VIEW -> MySQL
+-- ==============================================================================
+CREATE OR REPLACE VIEW v_emp_summary AS
+SELECT
+    e.id AS employee_id,
+    e.name || ' (' || e.role || ')' AS display_name,   -- конкатенация ||
+    NVL(d.name, 'Без отдела') AS department_name,      -- NVL
+    NVL(s.base_salary, 0) AS base_salary,              -- NVL
+    SYSDATE AS snapshot_date                           -- SYSDATE
+FROM employees e
+LEFT JOIN departments d ON d.id = e.department_id
+LEFT JOIN salaries s ON s.employee_id = e.id;
+/
+
+-- ==============================================================================
+-- 9. ФИНАЛЬНАЯ ПРОВЕРКА
 -- ==============================================================================
 SELECT 'SUCCESS: База данных инициализирована!' AS status FROM dual;
+SELECT COUNT(*) AS total_view_rows FROM v_emp_summary
 SELECT COUNT(*) AS total_departments FROM departments;
 SELECT COUNT(*) AS total_employees FROM employees;
 SELECT COUNT(*) AS total_salaries FROM salaries;

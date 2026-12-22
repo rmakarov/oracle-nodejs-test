@@ -7,6 +7,25 @@ const oracleConfig = {
 	connectString: "localhost:1521/XEPDB1",
 };
 
+/**
+ * Универсальное чтение CLOB из oracledb (Thin mode)
+ * Поддерживает: строку, getContents(), stream, любой другой тип
+ */
+async function readClob(clob) {
+	if (typeof clob === "string") return clob;
+	if (clob && typeof clob.getContents === "function") return await clob.getContents();
+	if (clob && typeof clob.read === "function") {
+		// oracledb Thin mode возвращает Lob как stream
+		return new Promise((resolve, reject) => {
+			let data = "";
+			clob.on("data", (chunk) => (data += chunk));
+			clob.on("end", () => resolve(data));
+			clob.on("error", reject);
+		});
+	}
+	return String(clob);
+}
+
 async function extractTriggers() {
 	let connection;
 	try {
@@ -23,25 +42,7 @@ async function extractTriggers() {
 		const out = [];
 		for (const r of meta.rows || []) {
 			const ddlRes = await connection.execute(`SELECT DBMS_METADATA.GET_DDL('TRIGGER', :n, :schema) AS DDL FROM dual`, { n: r.TRIGGER_NAME, schema: "TESTUSER" });
-
-			const clob = ddlRes.rows[0][0];
-			let ddl;
-
-			if (typeof clob === "string") {
-				ddl = clob;
-			} else if (clob && typeof clob.getContents === "function") {
-				ddl = await clob.getContents();
-			} else if (clob && typeof clob.read === "function") {
-				// oracledb Thin mode возвращает Lob как stream
-				ddl = await new Promise((resolve, reject) => {
-					let data = "";
-					clob.on("data", (chunk) => (data += chunk));
-					clob.on("end", () => resolve(data));
-					clob.on("error", reject);
-				});
-			} else {
-				ddl = String(clob);
-			}
+			const ddl = await readClob(ddlRes.rows[0][0]);
 
 			out.push({
 				name: r.TRIGGER_NAME.toLowerCase(),
@@ -78,7 +79,6 @@ async function extractSequences() {
 
 		const seqs = (result.rows || [])
 			.filter((r) => {
-				// Oracle возвращает имена в ВЕРХНЕМ регистре
 				const upper = r.SEQUENCE_NAME.toUpperCase();
 				return !upper.startsWith("ISEQ$$_");
 			})
@@ -101,4 +101,32 @@ async function extractSequences() {
 	}
 }
 
-module.exports = { extractTriggers, extractSequences };
+async function extractViews() {
+	let connection;
+	try {
+		connection = await oracledb.getConnection(oracleConfig);
+
+		const meta = await connection.execute(`SELECT VIEW_NAME FROM USER_VIEWS ORDER BY VIEW_NAME`, [], { outFormat: oracledb.OUT_FORMAT_OBJECT });
+
+		const out = [];
+		for (const r of meta.rows || []) {
+			const ddlRes = await connection.execute(`SELECT DBMS_METADATA.GET_DDL('VIEW', :n, :schema) AS DDL FROM dual`, { n: r.VIEW_NAME, schema: "TESTUSER" });
+			const ddl = await readClob(ddlRes.rows[0][0]);
+
+			out.push({
+				name: r.VIEW_NAME.toLowerCase(),
+				ddl,
+			});
+		}
+
+		logger.info(`👁️ Найдено VIEW в Oracle: ${out.length}`);
+		return out;
+	} catch (err) {
+		logger.error("Ошибка извлечения представлений:", err.message);
+		return [];
+	} finally {
+		if (connection) await connection.close();
+	}
+}
+
+module.exports = { extractTriggers, extractSequences, extractViews };

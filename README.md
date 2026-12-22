@@ -40,21 +40,56 @@
 oracle-nodejs-test/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml                  # GitHub Actions пайплайн
+│       └── ci.yml                      # GitHub Actions пайплайн
 ├── backend/
-│   ├── migration/                  # 🚀 Движок миграции БД
-│   │   ├── schema/                 # Скрипты создания структуры (DDL)
-│   │   ├── data/                   # Скрипты переноса данных по таблицам
-│   │   ├── utils/                  # Утилиты: stream-reader, batch-writer, logger
-│   │   └── migrate.js              # Главный оркестратор (запуск по режимам)
+│   ├── migration/                      # 🚀 Движок миграции БД
+│   │   ├── schema/                     # Скрипты создания структуры (DDL)
+│   │   │   ├── create-tables.js        # Создание таблиц в MySQL
+│   │   │   ├── create-sequences.js     # Эмуляция SEQUENCE
+│   │   │   ├── create-triggers.js      # Перенос триггеров
+│   │   │   └── create-views.js         # Перенос представлений (VIEW)
+│   │   ├── data/                       # Скрипты переноса данных по таблицам
+│   │   │   ├── migrate-departments.js
+│   │   │   ├── migrate-employees.js
+│   │   │   ├── migrate-salaries.js
+│   │   │   └── migrate-payouts.js
+│   │   ├── tools/                      # 🛠️ Конвертеры Oracle → MySQL
+│   │   │   ├── converters/             # Модульные конвертеры
+│   │   │   │   ├── oracle-functions.js # NVL, SYSDATE, TO_CHAR, DECODE...
+│   │   │   │   ├── trigger-converter.js# Триггеры
+│   │   │   │   ├── view-converter.js   # Представления (VIEW)
+│   │   │   │   ├── sequence-converter.js
+│   │   │   │   └── ... (string/numeric/datetime/binary/special/partition-types.js)
+│   │   │   ├── oracle-to-mysql-converter.js # CLI-конвертер DDL-файлов
+│   │   │   ├── convert-all.ps1         # PowerShell-скрипт массовой конвертации
+│   │   │   └── test-metadata.js        # Проверка USER_VIEWS / USER_TABLES
+│   │   ├── utils/                      # Утилиты миграции
+│   │   │   ├── oracle-metadata.js      # Извлечение метаданных Oracle (TABLES/VIEWS/SEQUENCES/TRIGGERS)
+│   │   │   ├── regex-helpers.js        # Regex-утилиты для DDL (|| → CONCAT, очистка схемы)
+│   │   │   ├── stream-reader.js        # Потоковое чтение из Oracle (ResultSet)
+│   │   │   ├── batch-writer.js         # Пакетная запись в MySQL (ON DUPLICATE KEY)
+│   │   │   ├── reset-auto-increment.js
+│   │   │   └── logger.js               # Логирование
+│   │   └── migrate.js                  # Главный оркестратор (режимы: full / schema / data)
 │   ├── test/
-│   │   └── api.test.js             # Интеграционные тесты
-│   ├── server.js                   # Express-приложение (работает с Oracle)
-│   ├── Dockerfile                  # Образ для Node.js
+│   │   ├── unit/                       # Unit-тесты конвертеров (БЕЗ БД)
+│   │   │   ├── view-converter.test.js
+│   │   │   ├── trigger-converter.test.js
+│   │   │   ├── oracle-functions.test.js
+│   │   │   └── ... (string/numeric/datetime/binary/special/partition-types.test.js)
+│   │   ├── api.test.js                 # Интеграционные REST-тесты
+│   │   ├── migration-employees.test.js
+│   │   ├── migration-salaries.test.js
+│   │   ├── db-config.js                # Конфигурация подключения для тестов
+│   │   └── global-setup.js             # Глобальная настройка Jest
+│   ├── server.js                       # Express-приложение (работает с Oracle)
+│   ├── jest.config.js                  # Конфигурация Jest (проекты unit + integration)
+│   ├── Dockerfile                      # Образ для Node.js
 │   └── package.json
 ├── db-scripts/
-│   └── 01-init.sql                 # SQL-скрипт инициализации Oracle
-├── docker-compose.yml              # Оркестрация контейнеров (Oracle + MySQL)
+│   └── 01-init.sql                     # SQL-скрипт инициализации Oracle
+│                                         (TABLES + SEQUENCES + TRIGGERS + VIEW v_emp_summary)
+├── docker-compose.yml                  # Оркестрация контейнеров (Oracle + MySQL)
 └── README.md
 ```
 
